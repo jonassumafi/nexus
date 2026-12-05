@@ -329,6 +329,123 @@ re-toggles the radio on.
 
 ---
 
+## 8. Keyboard PTT dies in-game; mouse-button PTT works
+
+**New observation, extends existing `AdminHintBanner` work.** Players
+cannot transmit using a KEY-mapped PTT while Star Citizen has focus.
+Switching the same user's PTT to a MOUSE BUTTON (Mouse4, etc.)
+transmits fine even with SC focused.
+
+**Why.** uiohook-napi installs two separate Windows hooks:
+`WH_KEYBOARD_LL` and `WH_MOUSE_LL`. UIPI only blocks keystroke events
+from reaching lower-integrity hooks when an elevated process has
+foreground. Mouse events are not subject to the same restriction —
+Windows delivers them to low-integrity mouse hooks regardless. That
+explains the asymmetry exactly.
+
+**Workaround (users).** Bind PTT to a side-mouse-button (Mouse4+).
+This bypasses the keyboard-UIPI block entirely.
+
+**Permanent fix for keyboard PTT.** Still the admin elevation
+instruction surfaced by `AdminHintBanner` (shipped
+`e31c51c`). No further code change needed; may be worth updating
+the banner copy to call out the mouse workaround as an alternative.
+
+**Status.** Workaround documented; permanent fix is already in place
+as user-facing guidance.
+
+---
+
+## 9. Radio-only pin falls below Star Citizen when you tab out of SC
+
+**Symptom.** Pin the Radio-only widget → it floats above SC during
+gameplay (good). Alt-tab out of SC to the desktop or any other
+window → Nexus loses its "on top" position and gets lost behind
+whatever you alt-tabbed to. User has to click through menus to
+recover it.
+
+**Likely cause.** `electron/src/main.js` uses
+`setAlwaysOnTop(on, 'floating')` for the radio window. The
+`'floating'` level sits above regular windows but respects focus:
+when another window is clicked / activated, it can briefly hop in
+front. On a fullscreen-borderless game like SC, the Z-order can get
+permanently scrambled on alt-tab.
+
+**Where to look / fix.**
+- `electron/src/main.js` — grep for
+  `radioWindow.setAlwaysOnTop(!!state.pinnedModes.radio, 'floating')`.
+  Try the `'screen-saver'` level instead when pinned (higher
+  priority), and re-assert the level on every `focus` / `blur`
+  event. There's trade-off: `'screen-saver'` sits above literally
+  everything including the Windows taskbar.
+- Alternative: on the radio window, listen for `blur` and
+  re-call `setAlwaysOnTop(true, 'screen-saver')` to kick it back up.
+
+**Status.** Logged for future fix. Needs a couple of lines in
+`main.js` + friend testing.
+
+---
+
+## 10. Per-peer incoming volume slider (feature request)
+
+**Ask.** Add a per-peer volume slider inside the roster so a listener
+can quiet one friend without affecting the whole channel.
+
+**How it fits into the audio graph.**
+- WebRTC path (`useRadioConnection.js`): each peer is rendered via a
+  `<audio>` element in `peerAudiosRef`. Individual element volume
+  via `audio.volume` already exists; we'd just surface a per-peer
+  state (ref) keyed by userId → scalar, apply on both existing
+  volume paths.
+- UDP path (`useRadioConnectionUDP.js`): peer audio also lives in
+  `<audio>` elements per peer; same per-peer `audio.volume` applies.
+- DSP path (`useCommandTunerRx.js`): Command uses WebAudio GainNodes
+  per peer connection. Add a per-peer GainNode in the chain or
+  multiply into the existing gain value.
+
+**Where to surface the slider.**
+- Dashboard roster line per peer — already shown. Add a thin slider
+  (or a click-to-expand mini popover with a slider).
+- Radio-only roster is names-only. Either add a popover on peer
+  click, or hide from the compact view entirely.
+
+**Persistence.** `localStorage.nexus_peer_volume_<userId>` scheme.
+
+**Status.** Logged as a feature. Clear path; not yet built.
+
+---
+
+## 11. Outgoing voice slider (sensitivity) appears to not affect transmission
+
+**Symptom.** Operator dragged the "Outgoing" slider in the mic strip
+down to 10 %; listener reported no change — they heard the operator
+at normal volume.
+
+**What the code does.** `useRadioConnectionUDP.js:644-650`:
+`setMicSensitivity` sets `sensitivityRef.current` and, when a
+`micGainRef` + ctx exist, calls
+`gain.gain.setTargetAtTime(value / 100, ctx.currentTime, 0.01)`.
+`micGain` sits between the mic source and the DSP chain
+(`source → micGain → buildSpacesuitChain → dest`). On paper this
+scales the TX audio.
+
+**Possible causes worth investigating.**
+- `setMicSensitivity` returns early when `isMutedRef.current` is
+  true. If mute state is desynced, drags silently do nothing. Not
+  the user's scenario (he was transmitting fine) but worth a check.
+- `micGain.gain.value` set via `setTargetAtTime` with time-constant
+  0.01 may be glitchy. Try direct `.value =` assignment.
+- Opus encoder / UDP wrapper may have gain compensation. Unlikely
+  but checkable in `udpVoiceTx.js` / backend relay.
+- Receiver's own rxVolume at max compensates for quiet TX. Verify
+  by lowering sensitivity to 1 % and testing — should be inaudible
+  even at full receive.
+
+**Status.** Logged for isolation. Fix is probably a one-liner
+once the real cause is nailed down.
+
+---
+
 ## 2. Player names don't light up when transmitting on Command (maybe Crew too)
 
 **Symptom.** On the Command radio, when a peer is transmitting, their
