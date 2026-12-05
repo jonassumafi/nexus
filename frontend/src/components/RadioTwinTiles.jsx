@@ -126,39 +126,52 @@ function injectStyles() {
 .rov .strip > .gearb,
 .rov .strip > .mute { cursor: pointer; }
 
-/* Drag grip — six dots in a 2×3 grid, sized to match the chip height
- * so the handle reads as part of the strip without widening the HUD
- * much. Inherits -webkit-app-region: drag from the strip and the
- * grab cursor from the strip hover state. */
+/* Drag grip — "full-height knurled rail" (Option C). A band on the
+ * left edge of the strip, running the whole strip height, with a fine
+ * offset dot pattern so it reads as machined knurling. Inherits
+ * -webkit-app-region: drag from the strip and the grab cursor from
+ * the strip hover state. All colours come from the active skin tokens
+ * so every skin keeps working. Purely a drag surface — pointer-events
+ * stay on so :hover works, but it contains no interactive children. */
 .rov .strip > .grip {
-  display: grid; grid-template-columns: repeat(3, 3px);
-  gap: 3px 3px; align-content: center; justify-content: center;
-  width: 18px; height: 22px;
-  margin-left: -2px;    /* extend slightly past the strip padding */
-  margin-right: 4px;
-  padding: 2px 2px;
-  border-radius: 3px;
+  flex: none;
+  align-self: stretch;
+  width: 14px;
+  /* Spans into the strip's 4px vertical padding and 6px left padding
+   * so the rail sits flush against the strip's outer edge. */
+  margin: -4px 2px -4px -6px;
+  border-radius: 5px 0 0 5px;
+  position: relative;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--rim1) 90%, var(--bg0)),
+    color-mix(in srgb, var(--bg0)  85%, var(--rim0)));
+  border-right: 1px solid color-mix(in srgb, var(--rim1) 70%, transparent);
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--acc) 18%, transparent);
+  transition: background .15s;
+}
+.rov .strip > .grip::before {
+  content: "";
+  position: absolute;
+  inset: 5px 3px;
   background:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--acc) 14%, transparent) 0%,
-      color-mix(in srgb, var(--acc)  6%, transparent) 100%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--acc) 26%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--bg0) 60%, transparent);
-  flex: none; opacity: 0.85;
-  transition: opacity .15s, background .15s;
+    radial-gradient(circle,
+      color-mix(in srgb, var(--acc) 55%, var(--fg1)) 0 .9px,
+      transparent 1.2px) 0 0/4px 4px,
+    radial-gradient(circle,
+      color-mix(in srgb, var(--bg0) 85%, #000) 0 .9px,
+      transparent 1.3px) 1px 1.2px/4px 4px;
+  opacity: .95;
+  transition: background .15s, opacity .15s;
 }
-.rov .strip > .grip i {
-  width: 3px; height: 3px; border-radius: 50%;
-  background: var(--acc);
-  display: block;
-}
-.rov .strip:hover > .grip {
+.rov .strip:hover > .grip::before {
+  background:
+    radial-gradient(circle,
+      color-mix(in srgb, var(--acc) 85%, #fff) 0 .9px,
+      transparent 1.2px) 0 0/4px 4px,
+    radial-gradient(circle,
+      color-mix(in srgb, var(--bg0) 85%, #000) 0 .9px,
+      transparent 1.3px) 1px 1.2px/4px 4px;
   opacity: 1;
-  background:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--acc) 22%, transparent) 0%,
-      color-mix(in srgb, var(--acc) 10%, transparent) 100%);
 }
 
 .rov .chip {
@@ -928,13 +941,13 @@ export default function RadioTwinTiles() {
       <div ref={rootRef} className={`rov${muted ? ' muted' : ''}`}>
         {/* Strip */}
         <div className="strip" onWheel={onWheel}>
-          {/* Grab handle — visual affordance for the drag region. The
-              whole strip is already -webkit-app-region: drag; this just
-              gives the player a clear "pick me up" target before the
-              crew chip. Six vertical dots in two columns. */}
-          <span className="grip" aria-hidden="true" title="Drag to move">
-            <i /><i /><i /><i /><i /><i /><i /><i /><i />
-          </span>
+          {/* Grab handle — full-height knurled rail on the strip's left
+              edge (Option C from the grip proposals). Dots are drawn by
+              the CSS ::before offset pattern, not DOM children, so the
+              rail is a pure drag surface with no click targets. The
+              strip is already -webkit-app-region: drag, which the rail
+              inherits. */}
+          <span className="grip" aria-hidden="true" title="Drag to move" />
           {chips.map(ch => {
             const classes = ['chip', 'glass'];
             if (ch.c === 1) classes.push('cmd');

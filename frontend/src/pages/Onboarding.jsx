@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AsciiBox from '../components/AsciiBox';
+import CitizenIdCard from '../components/CitizenIdCard';
 import { useAuthContext } from '../context/AuthContext.jsx';
 import api from '../services/api.js';
 
@@ -420,14 +421,14 @@ function Step5({ formData, update, onNext, onBack, portraitDescription, setPortr
 
 const CARD_FONT = "'Inter', system-ui, sans-serif";
 
+// Mirrors Dashboard.jsx computeDocNo exactly so both the onboarding
+// preview and the dashboard modal display the same DOC NO for the same
+// user id. Do not diverge — existing players would see their number
+// change.
 function genDocNo(user) {
-  const src = user?._id || user?.discord_id || '';
-  if (src.length >= 8) {
-    const clean = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '0').padEnd(4, '0');
-    return `NTS-${clean(src.slice(-8, -4))}-${clean(src.slice(-4))}`;
-  }
-  const r = () => Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `NTS-${r()}-${r()}`;
+  const s = user?._id ? String(user._id) : '';
+  if (!s) return 'NTS-XXXX-XXXX';
+  return `NTS-${s.slice(-4).toUpperCase()}-${s.slice(-8, -4).toUpperCase()}`;
 }
 
 function Step6({ formData, update, user, onNext, onBack }) {
@@ -464,133 +465,19 @@ function Step6({ formData, update, user, onNext, onBack }) {
         </div>
       )}
 
-      {/* Card — pure CSS, no background image */}
+      {/* Card — shared <CitizenIdCard /> (Option A polycarbonate design).
+          Same component the dashboard IdCardModal renders, so the preview
+          here is pixel-identical to what the player will see post-onboarding. */}
       <div style={{ maxWidth: 700, margin: '0 auto 24px', width: '100%', fontFamily: CARD_FONT }}>
-        <div style={{
-          /* Textured parchment image — matches IdCardModal in Dashboard
-             so the preview card here and the final dossier look identical. */
-          backgroundImage: 'url(/images/id_card_parchment.jpg)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundColor: '#DADBDF',
-          border: '1px solid #2A5A7A',
-          boxShadow: 'inset 0 0 1px rgba(90, 70, 40, 0.25), 0 20px 50px rgba(0, 0, 0, .4)',
-          position: 'relative',
-        }}>
-          <div style={{
-            position: 'absolute',
-            top: 110, left: '50%',
-            transform: 'translateX(-50%)',
-            width: 220, height: 220,
-            opacity: 0.045,
-            pointerEvents: 'none',
-            backgroundImage:
-              "radial-gradient(circle, transparent 44%, #2A3A4A 44%, #2A3A4A 46%, transparent 46%), " +
-              "radial-gradient(circle, transparent 34%, #2A3A4A 34%, #2A3A4A 35%, transparent 35%)",
-            backgroundSize: '100% 100%',
-            backgroundRepeat: 'no-repeat',
-          }} />
-
-          {/* Header */}
-          <div style={{
-            padding: '14px 20px',
-            borderBottom: '1px solid #2A5A7A',
-            background: '#0A1A28',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}>
-            <div>
-              <div style={{ fontSize: 16, color: '#CCE8FF', fontWeight: 'bold', letterSpacing: '0.1em' }}>
-                CITIZEN IDENTIFICATION CARD
-              </div>
-              <div style={{ fontSize: 10, color: '#66AADD', letterSpacing: '0.08em', marginTop: 3 }}>
-                FORM UEE-CIT-001 · OFFICIAL GOVERNMENT DOCUMENT
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {/* UEE Seal — pure CSS, two concentric circles */}
-              <div style={{
-                width: 32, height: 32,
-                border: '1px solid #FFBB33',
-                borderRadius: '50%',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                flexShrink: 0,
-              }}>
-                <div style={{
-                  width: 22, height: 22,
-                  border: '1px solid #FFBB33',
-                  borderRadius: '50%',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 9, color: '#FFBB33', fontWeight: 'bold', letterSpacing: '0.02em',
-                }}>
-                  UEE
-                </div>
-              </div>
-              <div style={{ fontSize: 11, color: '#FFBB33', letterSpacing: '0.1em', fontWeight: 'bold' }}>
-                UNITED EMPIRE OF EARTH
-              </div>
-            </div>
-          </div>
-
-          {/* Body */}
-          <div style={{ display: 'flex', gap: 24, padding: 24 }}>
-
-            {/* Portrait column */}
-            <div style={{ width: '30%' }}>
-              <div style={{
-                width: '100%',
-                aspectRatio: '3/4',
-                border: '1px solid #2A5A7A',
-                background: '#1A3A50',
-                overflow: 'hidden',
-              }}>
-                {formData.portrait_url && (
-                  <img
-                    src={formData.portrait_url}
-                    alt="Portrait"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
-                )}
-              </div>
-              <div style={{ fontSize: 10, color: '#1D3858', marginTop: 10, letterSpacing: '0.08em', fontWeight: 'bold' }}>
-                DOC NO. {docNo}
-              </div>
-            </div>
-
-            {/* Data column */}
-            <div style={{ width: '70%', display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {[
-                { label: 'NAME',           value: formData.citizen_name },
-                { label: 'PLACE OF BIRTH', value: formData.place_of_birth },
-                { label: 'CITIZENSHIP',    value: formData.citizenship },
-                { label: 'RP RANK',        value: rpRank },
-                { label: 'REG. DATE',      value: regDate },
-              ].map((field, i) => (
-                <div key={i}>
-                  <div style={{ fontSize: 11, color: '#2A3A4A', letterSpacing: '0.12em', marginBottom: 4, fontWeight: 'bold' }}>
-                    {field.label}
-                  </div>
-                  <div style={{ fontSize: 17, color: '#0D1A24', fontWeight: 'bold', letterSpacing: '0.04em' }}>
-                    {field.value || '—'}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div style={{
-            padding: '10px 20px',
-            borderTop: '1px solid #2A5A7A',
-            background: '#0A1A28',
-            fontSize: 10,
-            color: '#FFBB33',
-            letterSpacing: '0.05em',
-          }}>
-            {'P<UEE<<CITIZEN<RECORD<<<<<<<<<<<<<<<<<<<'}
-          </div>
-        </div>
+        <CitizenIdCard
+          name={formData.citizen_name}
+          placeOfBirth={formData.place_of_birth}
+          citizenship={formData.citizenship}
+          rank={rpRank}
+          regDate={regDate}
+          docNo={docNo}
+          portraitUrl={formData.portrait_url || null}
+        />
       </div>
 
       <Btn variant="go" onClick={() => { playModem(); onNext(); }} disabled={refining}>Card confirmed — proceed</Btn>
