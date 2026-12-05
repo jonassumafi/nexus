@@ -18,6 +18,77 @@ import './radioMotion.css';
 // requires a short press-and-hold with a progress ring so the operator
 // can't accidentally silence their radio mid-fight, but not so long
 // that it feels broken. Early release cancels.
+// Preview Voice — press and hold to hear your own mic routed through
+// this radio's TX DSP filter to the local speakers. Nothing transmits.
+// Lives in utils/previewVoice.js so the audio graph is isolated from
+// the live mic chain used for actual transmissions.
+function PreviewVoiceButton({ srsSpec, srsBand, micDeviceId, outputDeviceId, disabled }) {
+  const [active, setActive] = useState(false);
+  const previewRef = useRef(null);
+  const start = async () => {
+    if (disabled) return;
+    if (previewRef.current || active) return;
+    setActive(true);
+    try {
+      const { createVoicePreview } = await import('../utils/previewVoice');
+      previewRef.current = await createVoicePreview({
+        srsSpec, srsBand, micDeviceId, outputDeviceId,
+      });
+    } catch (err) {
+      console.error('[preview] start failed:', err?.message);
+      setActive(false);
+    }
+  };
+  const stop = async () => {
+    const p = previewRef.current;
+    previewRef.current = null;
+    setActive(false);
+    if (p) { try { await p.stop(); } catch {} }
+  };
+  useEffect(() => () => { if (previewRef.current) { try { previewRef.current.stop(); } catch {} } }, []);
+  return (
+    <button
+      onMouseDown={(e) => { e.preventDefault(); start(); }}
+      onMouseUp={stop}
+      onMouseLeave={stop}
+      onTouchStart={(e) => { e.preventDefault(); start(); }}
+      onTouchEnd={stop}
+      onTouchCancel={stop}
+      disabled={disabled}
+      title={disabled ? 'Power on the radio first' : 'Hold to hear your voice through this radio'}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: 6,
+        height: 28, padding: '0 12px',
+        borderRadius: 5,
+        border: `1px solid ${active
+          ? 'var(--red)'
+          : 'color-mix(in srgb, var(--red) 55%, var(--rim1))'}`,
+        background: active
+          ? 'linear-gradient(180deg, color-mix(in srgb, var(--red) 55%, var(--bg0)), color-mix(in srgb, var(--red) 32%, var(--bg0)))'
+          : 'linear-gradient(180deg, color-mix(in srgb, var(--red) 24%, var(--bg3, #183230)), color-mix(in srgb, var(--red) 10%, var(--bg2)))',
+        boxShadow: '0 1px 0 var(--hl) inset, 0 2px 0 var(--edge)',
+        color: active ? '#fff' : 'color-mix(in srgb, var(--red) 70%, #fff)',
+        font: '700 11px Inter, system-ui, sans-serif',
+        letterSpacing: '0.08em', textTransform: 'uppercase',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.55 : 1,
+        userSelect: 'none', WebkitUserSelect: 'none',
+        transition: 'background .12s, border-color .12s, color .12s',
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 8, height: 8, borderRadius: '50%',
+          background: active ? '#fff' : 'var(--red)',
+          boxShadow: active ? '0 0 6px #fff' : '0 0 4px color-mix(in srgb, var(--red) 55%, transparent)',
+        }}
+      />
+      {active ? 'Previewing…' : 'Hold to preview'}
+    </button>
+  );
+}
+
 function PowerBtn({ onClick, powered }) {
   const [hover, setHover] = useState(false);
   const [pressing, setPressing] = useState(false);
@@ -130,6 +201,13 @@ export default function RadioModule({
   onPttDown,
   onPttUp,
   onRemapPtt,
+  // Preview Voice support — all four optional. If srsSpec is omitted,
+  // the preview button is hidden so the back face stays clean on any
+  // caller that hasn't opted in yet.
+  srsSpec = null,
+  srsBand = 'VHF',
+  micDeviceId = null,
+  outputDeviceId = null,
   onOpenSettings,
   onOpenRigPicker,
   otherPttKey = null,                  // other tuner's PTT key, used to flag conflicts in capture mode
@@ -811,6 +889,21 @@ export default function RadioModule({
             >Change</button>
           </div>
         </div>
+
+        {srsSpec && (
+          <div className="rm-row" style={{ '--i': 2 }}>
+            <span className="rm-lb" style={rowLabelStyle}>Preview voice</span>
+            <div style={rowCtlStyle}>
+              <PreviewVoiceButton
+                srsSpec={srsSpec}
+                srsBand={srsBand}
+                micDeviceId={micDeviceId}
+                outputDeviceId={outputDeviceId}
+                disabled={!powered}
+              />
+            </div>
+          </div>
+        )}
 
         <div className="rm-row rm-foot" style={{ '--i': 5 }}>
           {/* Voice-profile button removed — rig selection (which drives

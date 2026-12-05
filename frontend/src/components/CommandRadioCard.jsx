@@ -181,6 +181,10 @@ export default function CommandRadioCard({
         }}
         onOpenSettings={onOpenSettings}
         onOpenRigPicker={() => setPickerOpen(true)}
+        srsSpec={effectiveSpec}
+        srsBand={commandRadio?.band || 'VHF'}
+        micDeviceId={micDeviceId}
+        outputDeviceId={outputDeviceId}
         otherPttKey={otherPttKey}
         siblingSettingsOpen={siblingSettingsOpen}
         onSettingsOpenChange={onSettingsOpenChange}

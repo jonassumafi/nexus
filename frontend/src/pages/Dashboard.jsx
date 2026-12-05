@@ -3448,6 +3448,8 @@ export default function Dashboard() {
               stopPTT={stopPTT}
               pttKey={pttKey}
               setPttKey={setPttKey}
+              micDeviceId={micDeviceId}
+              outputDeviceId={outputDeviceId}
               onOpenSettings={() => setRadioState('settings')}
               siblingSettingsOpen={openSettingsTuner === 'command'}
               onSettingsOpenChange={(open) => setOpenSettingsTuner(open ? 'crew' : (prev => prev === 'crew' ? null : prev)(openSettingsTuner))}

@@ -25,6 +25,8 @@ export default function CrewRadioCard({
   stopPTT,
   pttKey,
   setPttKey,
+  micDeviceId = null,
+  outputDeviceId = null,
   onOpenSettings,
   siblingSettingsOpen = false,
   onSettingsOpenChange,
@@ -140,6 +142,10 @@ export default function CrewRadioCard({
         }}
         onOpenSettings={onOpenSettings}
         onOpenRigPicker={() => setPickerOpen(true)}
+        srsSpec={crewRadio?.spec || null}
+        srsBand={crewRadio?.band || 'VHF'}
+        micDeviceId={micDeviceId}
+        outputDeviceId={outputDeviceId}
         otherPttKey={null}
         siblingSettingsOpen={siblingSettingsOpen}
         onSettingsOpenChange={onSettingsOpenChange}
