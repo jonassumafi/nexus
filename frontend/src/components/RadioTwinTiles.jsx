@@ -553,7 +553,7 @@ export default function RadioTwinTiles() {
   // silence, that's what the mute button is for.
   const [rxVolume, setRxVolume] = useState(() => {
     const v = Number(localStorage.getItem('nexus_rx_volume'));
-    return Number.isFinite(v) && v > 0 ? v : 50;
+    return Number.isFinite(v) && v > 0 ? v : 42;
   });
   const [muted, setMuted] = useState(false);
 
