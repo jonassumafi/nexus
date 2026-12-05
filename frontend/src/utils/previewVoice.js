@@ -65,6 +65,15 @@ export async function createVoicePreview({
     output = preEmphasis;
   }
 
+  // Master attenuation — the mic + autoGainControl + SRS stages combine
+  // into a hot signal, and ctx.destination gives them unity gain to the
+  // speakers with no headroom. Start at ~0.18 so first-touch isn't
+  // ear-splitting; users can nudge up system volume if they want more.
+  const masterGain = ctx.createGain();
+  masterGain.gain.value = 0.18;
+  output.connect(masterGain);
+  output = masterGain;
+
   // Route to the chosen output device. ctx.destination always plays to
   // the OS default; if the user picked a specific speaker, we have to
   // go via a MediaStreamDestination and an <audio> element with setSinkId.
