@@ -275,9 +275,12 @@ function RecentBody({ reason, version, entries, onClose }) {
   const eyebrow = reason === 'updated'
     ? `UPDATED TO ${version || ''}`.trim()
     : 'LIVE NOW';
+  // Only the post-installer-update case carries a footer. The live-now
+  // (web change) case previously read "No restart needed. Already
+  // applied." which was redundant with the LIVE NOW eyebrow.
   const footer = reason === 'updated'
     ? 'Installed. You are on the latest version.'
-    : 'No restart needed. Already applied.';
+    : null;
 
   return (
     <>
@@ -292,7 +295,7 @@ function RecentBody({ reason, version, entries, onClose }) {
           <li key={e.id}>{e.text}</li>
         ))}
       </ul>
-      <div className="nx-uc-c nx-uc-c--mono">{footer}</div>
+      {footer && <div className="nx-uc-c nx-uc-c--mono">{footer}</div>}
       <button className="nx-uc-btn nx-uc-btn--p" onClick={onClose} autoFocus>Got it</button>
     </>
   );
