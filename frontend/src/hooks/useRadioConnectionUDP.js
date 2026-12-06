@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSocketContext } from '../context/SocketContext';
+import useGamepadPTT from './useGamepadPTT';
 import api from '../services/api';
 import { buildSpacesuitChain } from '../utils/spacesuitFilter';
 import { getRadioChrome, getOutboundDelay, channelColor } from '../utils/radioChrome';
@@ -867,6 +868,12 @@ export function useRadioConnectionUDP({
       try { unsubscribeIPC?.(); } catch {}
     };
   }, [startPTT, stopPTT, pttKey]);
+
+  // Gamepad / HOTAS PTT — no-op when pttKey is a keyboard or mouse
+  // binding (so the existing uiohook-napi path is completely
+  // unaffected). When pttKey matches "Pad<n>:Btn<n>", polls the
+  // Gamepad API via RAF and fires startPTT / stopPTT on button edges.
+  useGamepadPTT({ pttKey, onPress: startPTT, onRelease: stopPTT });
 
   // ── Cleanup on unmount ──────────────────────────────────────────────────
   useEffect(() => {

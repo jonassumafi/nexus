@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSocketContext } from '../context/SocketContext';
+import useGamepadPTT from './useGamepadPTT';
 import api from '../services/api';
 import CUE_SETS from '../data/cueSets.json';
 import { buildSpacesuitChain } from '../utils/spacesuitFilter';
@@ -732,6 +733,12 @@ export function useCommandTunerRx(opts = {}) {
       try { unsubscribeIPC?.(); } catch {}
     };
   }, [effectivePttKey, startPTT, stopPTT]);
+
+  // Gamepad / HOTAS PTT — same contract as Crew. No-op unless
+  // effectivePttKey is a "Pad<n>:Btn<n>" binding. Keyboard + mouse
+  // bindings continue to flow through the keydown/keyup listener
+  // above and uiohook-napi's shell-side hook.
+  useGamepadPTT({ pttKey: effectivePttKey, onPress: startPTT, onRelease: stopPTT });
 
   // ── Safety stop on window blur/minimize ─────────────────────────────────
   // If the user alt-tabs away mid-PTT (e.g. a modal takes focus, or the

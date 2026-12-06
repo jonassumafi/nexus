@@ -438,6 +438,34 @@ export default function RadioModule({
     void cancel;
   };
 
+  // Capture-mode gamepad/HOTAS listener. Runs ALONGSIDE the keyboard
+  // listener below while `capturing` is true. Whichever fires first
+  // wins — keyboard, mouse-via-uiohook, OR a HOTAS button.
+  useEffect(() => {
+    if (!capturing) return;
+    let cancelled = false;
+    (async () => {
+      const { captureGamepadKey } = await import('../hooks/useGamepadPTT');
+      const padKey = await captureGamepadKey(20000);
+      if (cancelled) return;
+      if (!padKey) return;
+      if (otherPttKey && padKey === String(otherPttKey)) {
+        setCapState('bad');
+        setCapLabel(padKey + ' in use');
+        setTimeout(() => { setCapState(null); setCapLabel(null); }, 900);
+        return;
+      }
+      setCapturing(false);
+      setCapState('got');
+      setCapLabel(null);
+      try { onRemapPtt?.(padKey); } catch {}
+      showSaved();
+      setTimeout(() => setCapState(null), 320);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [capturing, otherPttKey]);
+
   // Capture-mode key listener. Runs only while `capturing` is true.
   useEffect(() => {
     if (!capturing) return;
