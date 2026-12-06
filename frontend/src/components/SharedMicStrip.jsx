@@ -47,6 +47,17 @@ export default function SharedMicStrip({
   }, []);
   const showDevicePickers = !compact && (setMicDeviceId || setOutputDeviceId);
 
+  // Device-fell-back-to-default detection. When a USB device is
+  // unplugged and reconnected, Chromium may assign it a new deviceId
+  // behind the scenes — our stored id then points at nothing, and the
+  // runtime silently uses the OS default. Compare each saved id to
+  // the currently-enumerated list; if it's missing, flag it.
+  const micEnumReady    = inputDevices.length > 0 || typeof navigator.mediaDevices?.enumerateDevices !== 'function';
+  const outputEnumReady = outputDevices.length > 0 || typeof navigator.mediaDevices?.enumerateDevices !== 'function';
+  const micMissing      = !!micDeviceId    && micEnumReady    && !inputDevices.some(d => d.deviceId === micDeviceId);
+  const outputMissing   = !!outputDeviceId && outputEnumReady && !outputDevices.some(d => d.deviceId === outputDeviceId);
+  const anyDeviceMissing = micMissing || outputMissing;
+
   useEffect(() => {
     const id = setInterval(() => {
       const v = getLevel ? getLevel() : 0;
@@ -298,6 +309,42 @@ export default function SharedMicStrip({
           borderTop: '1px solid var(--rim0)',
           paddingTop: 6,
         }}>
+          {anyDeviceMissing && (
+            <div
+              role="status"
+              style={{
+                marginBottom: 6,
+                padding: '6px 8px',
+                borderRadius: 3,
+                border: '1px solid color-mix(in srgb, var(--amber) 55%, transparent)',
+                background: 'color-mix(in srgb, var(--amber) 10%, var(--bg1))',
+                color: 'var(--fg1)',
+                font: '500 11px Inter, system-ui, sans-serif',
+                lineHeight: 1.4,
+                display: 'flex', alignItems: 'flex-start', gap: 6,
+              }}
+            >
+              <span style={{
+                width: 6, height: 6, borderRadius: '50%',
+                background: 'var(--amber)', marginTop: 5, flex: 'none',
+              }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ color: 'var(--fg0)' }}>
+                  {micMissing && outputMissing
+                    ? 'Your microphone and speakers were unplugged.'
+                    : micMissing
+                      ? 'Your microphone was unplugged.'
+                      : 'Your speakers / headphones were unplugged.'}
+                </b>
+                <div style={{ color: 'var(--fg2)', marginTop: 2 }}>
+                  Nexus is temporarily using the Windows default.
+                  Click <b style={{ color: 'var(--fg0)' }}>Audio devices</b> below,
+                  reopen the dropdown{(micMissing && outputMissing) ? 's' : ''},
+                  and pick your device again to restore it.
+                </div>
+              </div>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setDevicesOpen(o => !o)}
@@ -306,12 +353,13 @@ export default function SharedMicStrip({
               display: 'flex', alignItems: 'center', gap: 6,
               font: '700 10px Inter, system-ui, sans-serif',
               letterSpacing: '0.1em', textTransform: 'uppercase',
-              color: 'var(--fg2)', cursor: 'pointer',
+              color: anyDeviceMissing ? 'var(--amber)' : 'var(--fg2)',
+              cursor: 'pointer',
             }}
             aria-expanded={devicesOpen}
           >
             <span>{devicesOpen ? '▾' : '▸'}</span>
-            <span>Audio devices</span>
+            <span>Audio devices{anyDeviceMissing ? ' · needs attention' : ''}</span>
           </button>
           {devicesOpen && (
             <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
