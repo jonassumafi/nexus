@@ -245,13 +245,44 @@ function Step3({ formData, update, onNext, onBack }) {
       />
 
       <label style={S.label}>Place of birth</label>
-      <input
-        className="inp"
-        style={S.input}
-        value={formData.place_of_birth}
-        placeholder="e.g. Crusader, Stanton System"
-        onChange={e => update('place_of_birth', e.target.value)}
-      />
+      <div style={{ position: 'relative' }}>
+        <select
+          className="inp"
+          style={S.select}
+          value={formData.place_of_birth}
+          onChange={e => update('place_of_birth', e.target.value)}
+        >
+          <option value="" disabled>— Select birthplace —</option>
+          <optgroup label="Stanton · Cities">
+            <option value="Lorville (Hurston)">Lorville (Hurston)</option>
+            <option value="Orison (Crusader)">Orison (Crusader)</option>
+            <option value="Area18 (ArcCorp)">Area18 (ArcCorp)</option>
+            <option value="New Babbage (microTech)">New Babbage (microTech)</option>
+          </optgroup>
+          <optgroup label="Stanton · Stations">
+            <option value="Everus Harbor">Everus Harbor</option>
+            <option value="Baijini Point">Baijini Point</option>
+            <option value="Seraphim Station">Seraphim Station</option>
+            <option value="Port Tressler">Port Tressler</option>
+            <option value="Grim HEX">Grim HEX</option>
+          </optgroup>
+          <optgroup label="Pyro · Stations">
+            <option value="Ruin Station">Ruin Station</option>
+            <option value="Checkmate Station">Checkmate Station</option>
+            <option value="Rat's Nest">Rat's Nest</option>
+            <option value="Starlight Service Station">Starlight Service Station</option>
+          </optgroup>
+          <optgroup label="Other">
+            <option value="Prime (Terra III)">Prime (Terra III)</option>
+            <option value="Levski (Delamar, Nyx)">Levski (Delamar, Nyx)</option>
+            <option value="Unknown / Unregistered">Unknown / Unregistered</option>
+          </optgroup>
+        </select>
+        <div style={{
+          position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
+          color: 'var(--fg3)', pointerEvents: 'none', fontSize: 10,
+        }}>▼</div>
+      </div>
 
       <label style={S.label}>Citizenship</label>
       <div style={{ position: 'relative' }}>
