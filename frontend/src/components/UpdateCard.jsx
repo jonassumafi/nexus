@@ -284,7 +284,7 @@ function RecentBody({ reason, version, entries, onClose }) {
 
   return (
     <>
-      <Brand label="recent fixes" />
+      <Brand />
       <SegRule fill={24} />
       <div>
         <div className="nx-uc-eb">{eyebrow}</div>
