@@ -275,8 +275,12 @@ function StatusBadge({ status }) {
   return (
     <div style={{
       display: 'inline-flex', alignItems: 'center', gap: 6,
-      fontSize: 13, letterSpacing: '0.12em',
-      padding: '4px 12px', marginBottom: 10,
+      fontSize: 13, letterSpacing: '0.1em',
+      // No marginBottom — the parent flex row applies its own spacing.
+      // A built-in bottom margin here was pushing the StatusBadge up
+      // relative to the TypeBadge next to it, because flex centers the
+      // box (margin included), not the visible content.
+      padding: '4px 10px',
       fontFamily: "'Inter', system-ui, sans-serif",
       background: cfg.bg, border: `1px solid ${cfg.border}`, color: cfg.text,
     }}>
