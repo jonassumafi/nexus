@@ -86,7 +86,7 @@ function buildBgSvg() {
 // callers don't need to import a CSS file. Scoped by the `.cic-card`
 // class so it can't leak into other components.
 const CSS = `
-.cic-card{container-type:inline-size;width:100%;max-width:640px;aspect-ratio:1.586;position:relative;overflow:hidden;--u:calc(100cqw / 640);
+.cic-card{container-type:inline-size;width:100%;max-width:640px;aspect-ratio:1;position:relative;overflow:hidden;--u:calc(100cqw / 640);
   border-radius:calc(22*var(--u));
   background:linear-gradient(135deg,#0f2a44 0%,#0a1b2e 45%,#07131f 100%);
   box-shadow:0 18px 40px rgba(0,0,0,.55),inset 0 0 0 1px rgba(120,180,230,.28),inset 0 1px 0 rgba(255,255,255,.12);
