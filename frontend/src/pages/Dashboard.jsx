@@ -1302,6 +1302,22 @@ function MissionDetail({ mission, me, timezone, onRefresh, onFeedRefresh, missio
             <div style={{ fontSize: 13, color: 'var(--fg2)', marginBottom: 8 }}>
               Commander: <span style={{ color: 'var(--fg0)' }}>{mission.created_by?.citizen_name ?? '—'}</span>
             </div>
+            {mission.frequency && (
+              <>
+                <div className="h3" style={{ marginTop: 14 }}>Mission frequency</div>
+                <div style={{
+                  fontSize: 16,
+                  color: 'var(--cyan)',
+                  fontFamily: "'Inter', system-ui, sans-serif",
+                  fontWeight: 700,
+                  letterSpacing: '0.04em',
+                  marginTop: 2,
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                  {mission.frequency}
+                </div>
+              </>
+            )}
             {mission.objectives && (
               <>
                 <div className="h3" style={{ marginTop: 14 }}>Objectives</div>
