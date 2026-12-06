@@ -886,7 +886,7 @@ function ReadOnlySchematic({ ship, schemImg }) {
             style={{
               position: 'absolute',
               left: `${n.x}%`, top: `${n.y}%`,
-              width: 48, height: 48,
+              width: 43, height: 43,     // -10 % for finer crew placement
               border: '2px solid var(--lime)',
               background: 'color-mix(in srgb, var(--lime) 20%, transparent)',
               transform: 'translate(-50%, -50%)',
@@ -935,6 +935,12 @@ function NodeEditor({ ship, schemImg, nodes, setNodes, nextNodeIdRef }) {
   const [hoveredId, setHoveredId] = useState(null);
 
   const schematicRef = useRef(null);
+  // Nodes render inside an `inset: 8` layer, so their x/y percentages are
+  // relative to THAT layer, not the outer schematic box. If we measure
+  // mouse coords off `schematicRef` (the outer), placed nodes land ~8 px
+  // offset from the cursor, and dragging a node snaps it to the wrong
+  // spot. Measure off the nodes layer so coords and render agree.
+  const nodesLayerRef = useRef(null);
   const dragState = useRef(null);
 
   useEffect(() => {
@@ -958,8 +964,9 @@ function NodeEditor({ ship, schemImg, nodes, setNodes, nextNodeIdRef }) {
   function placeNode(e) {
     e.preventDefault();
     if (!activeRole) return;
-    if (!schematicRef.current) return;
-    const rect = schematicRef.current.getBoundingClientRect();
+    const layer = nodesLayerRef.current;
+    if (!layer) return;
+    const rect = layer.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     if (x < 0 || x > 100 || y < 0 || y > 100) return;
@@ -970,12 +977,12 @@ function NodeEditor({ ship, schemImg, nodes, setNodes, nextNodeIdRef }) {
   function onNodeMouseDown(e, node) {
     e.stopPropagation();
     if (e.button === 2) return;
-    const rect = schematicRef.current.getBoundingClientRect();
+    const layer = nodesLayerRef.current;
+    if (!layer) return;
     dragState.current = {
       nodeId: node.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
-      rect,
       moved: false,
     };
     const onMove = (ev) => {
@@ -985,8 +992,12 @@ function NodeEditor({ ship, schemImg, nodes, setNodes, nextNodeIdRef }) {
       const dy = ev.clientY - ds.startClientY;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) ds.moved = true;
       if (ds.moved) {
-        const x = ((ev.clientX - ds.rect.left) / ds.rect.width) * 100;
-        const y = ((ev.clientY - ds.rect.top) / ds.rect.height) * 100;
+        // Re-read the layer rect on every move — scrolling, resizing the
+        // sidebar, or any layout shift during a drag would otherwise
+        // make the cached rect stale.
+        const rect = layer.getBoundingClientRect();
+        const x = ((ev.clientX - rect.left) / rect.width) * 100;
+        const y = ((ev.clientY - rect.top) / rect.height) * 100;
         const cx = Math.max(0, Math.min(100, x));
         const cy = Math.max(0, Math.min(100, y));
         setNodes(prev => prev.map(n => n.id === ds.nodeId
@@ -1044,7 +1055,7 @@ function NodeEditor({ ship, schemImg, nodes, setNodes, nextNodeIdRef }) {
             [ NO SCHEMATIC IMAGE ]
           </div>
         )}
-        <div style={{ position: 'absolute', inset: 8, pointerEvents: 'none' }}>
+        <div ref={nodesLayerRef} style={{ position: 'absolute', inset: 8, pointerEvents: 'none' }}>
           {nodes.map((n, i) => {
             const isSelected = selectedNodeId === n.id;
             return (
@@ -1062,7 +1073,7 @@ function NodeEditor({ ship, schemImg, nodes, setNodes, nextNodeIdRef }) {
                   '--k': i,
                   position: 'absolute',
                   left: `${n.x}%`, top: `${n.y}%`,
-                  width: 48, height: 48,
+                  width: 43, height: 43,     // -10 % for finer crew placement
                   border: `2px solid ${isSelected ? 'var(--cyan)' : 'var(--lime)'}`,
                   background: isSelected ? 'color-mix(in srgb, var(--cyan) 15%, transparent)' : 'color-mix(in srgb, var(--lime) 20%, transparent)',
                   boxShadow: isSelected ? '0 0 0 3px color-mix(in srgb, var(--cyan) 30%, transparent)' : undefined,
