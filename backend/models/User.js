@@ -21,6 +21,10 @@ const UserSchema = new mongoose.Schema({
   total_rp: { type: Number, default: 0 },
   rp_rank: { type: mongoose.Schema.Types.Mixed, default: null },
   missions_completed: { type: Number, default: 0 },
+  // Lifetime counter of AI-assisted generations used by this player.
+  // Shared across refine-biography, refine-text, and generate-portrait.
+  // Cap enforced in routes/users.js (AI_LIFETIME_LIMIT). Never resets.
+  ai_generations_used: { type: Number, default: 0 },
   current_mission_assignment: { type: mongoose.Schema.Types.Mixed, default: null },
   // Nexus radio-rig assignment — one of the SRS preset IDs. Random on
   // first connection, locked by default (admin can re-roll). See

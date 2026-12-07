@@ -307,7 +307,12 @@ function RegistrationForm({ me, specs, onClose, onSuccess }) {
       const { data } = await api.post('/users/refine-text', { text: shipHistory });
       if (data?.refined_text) setShipHistory(data.refined_text);
     } catch (err) {
-      setError(err?.response?.data?.error || 'REFINE FAILED');
+      const d = err?.response?.data;
+      if (err?.response?.status === 429 && d?.error === 'AI_LIMIT_EXHAUSTED') {
+        setError(d.message);
+      } else {
+        setError(d?.error || 'REFINE FAILED');
+      }
     } finally {
       setRefining(false);
     }

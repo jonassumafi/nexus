@@ -15,6 +15,38 @@ const { fetchLeaderboardPage } = require('../services/rpService');
 const router = express.Router();
 const upload = multer({ dest: path.join(__dirname, '../uploads/') });
 
+// Lifetime cap on AI-assisted generations per player. Shared across
+// refine-biography, refine-text, and generate-portrait. Enforced via an
+// atomic reserve-then-use pattern: we $inc the counter with a $lt guard
+// before calling Gemini, and roll it back on failure.
+const AI_LIFETIME_LIMIT = 3;
+
+const AI_LIMIT_MESSAGE = "You have exhausted your AI token limits (3 per lifetime).";
+
+async function reserveAiCredit(userId) {
+  return User.findOneAndUpdate(
+    { _id: userId, ai_generations_used: { $lt: AI_LIFETIME_LIMIT } },
+    { $inc: { ai_generations_used: 1 } },
+    { new: true }
+  );
+}
+
+async function refundAiCredit(userId) {
+  try {
+    await User.findByIdAndUpdate(userId, { $inc: { ai_generations_used: -1 } });
+  } catch (e) {
+    console.error('[AI credit refund] failed:', e.message);
+  }
+}
+
+function sendAiLimitExhausted(res) {
+  return res.status(429).json({
+    error: 'AI_LIMIT_EXHAUSTED',
+    limit: AI_LIFETIME_LIMIT,
+    message: AI_LIMIT_MESSAGE,
+  });
+}
+
 router.get('/leaderboard', isAuthenticated, async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -329,10 +361,13 @@ router.post('/onboarding', isAuthenticated, async (req, res) => {
 });
 
 router.post('/refine-biography', isAuthenticated, async (req, res) => {
-  try {
-    const { raw_biography } = req.body;
-    if (!raw_biography) return res.status(400).json({ error: 'raw_biography required' });
+  const { raw_biography } = req.body;
+  if (!raw_biography) return res.status(400).json({ error: 'raw_biography required' });
 
+  const reserved = await reserveAiCredit(req.user._id);
+  if (!reserved) return sendAiLimitExhausted(res);
+
+  try {
     const systemPrompt = `Using the player's provided description of their character, generate a professional, stylistically sound, and grammatically complete two-sentence biography written for a science fiction futuristic context. The biography should feel grounded in the Star Citizen universe — referencing UEE society, space travel, corporate planets, frontier life, or other relevant lore where appropriate. Do not invent specific named events or characters not mentioned by the player. Do not use em dashes or colons. Return only the biography text, no preamble, no labels.`;
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -346,16 +381,20 @@ router.post('/refine-biography', isAuthenticated, async (req, res) => {
 
     res.json({ refined_biography });
   } catch (err) {
+    await refundAiCredit(req.user._id);
     console.error('[Refine Biography] Gemini error:', err.response?.data || err.message);
     res.status(500).json({ error: err.response?.data?.error?.message || err.message });
   }
 });
 
 router.post('/refine-text', isAuthenticated, async (req, res) => {
-  try {
-    const { text } = req.body;
-    if (!text || !text.trim()) return res.status(400).json({ error: 'text required' });
+  const { text } = req.body;
+  if (!text || !text.trim()) return res.status(400).json({ error: 'text required' });
 
+  const reserved = await reserveAiCredit(req.user._id);
+  if (!reserved) return sendAiLimitExhausted(res);
+
+  try {
     const systemPrompt = `Rewrite the player's source text as a short, grounded prose narrative set in the Star Citizen universe (UEE era, independent operators, frontier shipping). Tighten the language. Fix grammar, flow, and tense. Keep every concrete fact the player wrote; do not invent specific events, people, dates, affiliations, or ship histories they did not mention. You may thread in canonical Star Citizen lore — real systems, planets, moons, cities, orbital stations, jump points, and well-established historical touchstones (UEE formation, the Messers, the Vanduul conflict, Advocacy enforcement, mining and cargo routes, corporate planets, etc.) — when it adds texture that fits what the player wrote. Lean on real locations the player could plausibly have passed through rather than inventing fictional ones. Stay reasonably close to the source length; a touch of expansion is fine if it earns its space with lore, but do not pad. No ellipses. No em dashes. No colons. Return only the rewritten narrative, no preamble, no labels.`;
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -369,16 +408,20 @@ router.post('/refine-text', isAuthenticated, async (req, res) => {
 
     res.json({ refined_text });
   } catch (err) {
+    await refundAiCredit(req.user._id);
     console.error('[Refine Text] Gemini error:', err.response?.data || err.message);
     res.status(500).json({ error: err.response?.data?.error?.message || err.message });
   }
 });
 
 router.post('/generate-portrait', isAuthenticated, async (req, res) => {
-  try {
-    const { description } = req.body;
-    if (!description) return res.status(400).json({ error: 'description required' });
+  const { description } = req.body;
+  if (!description) return res.status(400).json({ error: 'description required' });
 
+  const reserved = await reserveAiCredit(req.user._id);
+  if (!reserved) return sendAiLimitExhausted(res);
+
+  try {
     const prompt = `Generate a science fiction character portrait for a Star Citizen-style space opera game. The character is a crew member or independent operator. Style: cinematic, dramatic lighting, detailed, realistic. Character description: ${description}. Return a single portrait image, head and shoulders, dark space background.`;
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -404,9 +447,17 @@ router.post('/generate-portrait', isAuthenticated, async (req, res) => {
 
     res.json({ portrait_url });
   } catch (err) {
+    await refundAiCredit(req.user._id);
     console.error('[Portrait] Gemini error:', err.message);
     res.status(500).json({ error: err.message });
   }
+});
+
+// Lightweight read of the player's AI usage counter, so the UI can show
+// "N of 3 drafts remaining" without having to pull the full user doc.
+router.get('/ai-usage', isAuthenticated, async (req, res) => {
+  const u = await User.findById(req.user._id).select('ai_generations_used');
+  res.json({ used: u?.ai_generations_used || 0, limit: AI_LIFETIME_LIMIT });
 });
 
 module.exports = router;

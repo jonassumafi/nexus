@@ -472,7 +472,12 @@ function IdCardModal({ me, onClose, onRefresh }) {
       setRegenDone(true);
       setRegenDesc('');
     } catch (err) {
-      setRegenErr(err?.response?.data?.error || 'PORTRAIT GENERATION FAILED');
+      const d = err?.response?.data;
+      if (err?.response?.status === 429 && d?.error === 'AI_LIMIT_EXHAUSTED') {
+        setRegenErr(d.message);
+      } else {
+        setRegenErr(d?.error || 'PORTRAIT GENERATION FAILED');
+      }
     } finally {
       setRegenBusy(false);
     }

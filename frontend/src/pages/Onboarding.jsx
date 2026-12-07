@@ -381,7 +381,12 @@ function Step5({ formData, update, onNext, onBack, portraitDescription, setPortr
       setPreviewUrl(res.data.portrait_url);
       setState('preview');
     } catch (err) {
-      setError(err.response?.data?.error || 'Portrait generation failed');
+      const d = err?.response?.data;
+      if (err?.response?.status === 429 && d?.error === 'AI_LIMIT_EXHAUSTED') {
+        setError(d.message);
+      } else {
+        setError(d?.error || 'Portrait generation failed');
+      }
       setState('idle');
     }
   };
@@ -474,7 +479,11 @@ function Step6({ formData, update, user, onNext, onBack }) {
       .then(res => {
         update('refinedBiography', res.data.refined_biography || formData.biography);
       })
-      .catch(() => {
+      .catch((err) => {
+        const d = err?.response?.data;
+        if (err?.response?.status === 429 && d?.error === 'AI_LIMIT_EXHAUSTED') {
+          console.warn('[bio refine] AI limit reached:', d.message);
+        }
         update('refinedBiography', formData.biography);
       })
       .finally(() => setRefining(false));
