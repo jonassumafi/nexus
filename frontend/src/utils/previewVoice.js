@@ -19,19 +19,38 @@ export async function createVoicePreview({
   micDeviceId = null,
   outputDeviceId = null,
 } = {}) {
+  // Disable AEC / NS / AGC on the mic for preview — those stages all
+  // add tens of milliseconds of buffering, and the "echo cancellation"
+  // reference signal is irrelevant when the output goes straight to
+  // headphones. Keeps the preview tight.
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       deviceId: micDeviceId ? { exact: micDeviceId } : undefined,
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
     },
     video: false,
   });
 
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  const ctx = new Ctx({ sampleRate: 48000 });
+  // latencyHint: 'interactive' asks Chromium for the smallest audio
+  // buffer the OS driver will give us. The default 'playback' hint
+  // tolerates buffering for stability; 'interactive' prioritises
+  // response time — exactly what a preview wants.
+  const ctx = new Ctx({ sampleRate: 48000, latencyHint: 'interactive' });
   try { if (ctx.state === 'suspended') await ctx.resume(); } catch {}
+  // Route directly to the chosen output device via AudioContext.setSinkId
+  // (Chrome 110+ / Electron 33). The previous implementation piped the
+  // graph through a MediaStreamDestination + HTMLAudioElement with
+  // setSinkId, which drags the audio through Chromium's WebRTC pipeline
+  // — that pipeline has its own jitter buffer and on some systems
+  // accumulates seconds of latency, causing the "I spoke 20 s ago and
+  // it's just coming out now" symptom. ctx-level setSinkId bypasses
+  // all of that. Silently ignored if the API isn't available.
+  if (outputDeviceId && typeof ctx.setSinkId === 'function') {
+    try { await ctx.setSinkId(outputDeviceId); } catch {}
+  }
 
   const source = ctx.createMediaStreamSource(stream);
   const mixer = ctx.createGain();
@@ -74,41 +93,21 @@ export async function createVoicePreview({
   output.connect(masterGain);
   output = masterGain;
 
-  // Route to the chosen output device. ctx.destination always plays to
-  // the OS default; if the user picked a specific speaker, we have to
-  // go via a MediaStreamDestination and an <audio> element with setSinkId.
-  let audioEl = null;
-  let dest = null;
-  if (outputDeviceId && typeof HTMLAudioElement !== 'undefined') {
-    try {
-      dest = ctx.createMediaStreamDestination();
-      output.connect(dest);
-      audioEl = new Audio();
-      audioEl.autoplay = true;
-      audioEl.srcObject = dest.stream;
-      if (typeof audioEl.setSinkId === 'function') {
-        await audioEl.setSinkId(outputDeviceId).catch(() => {});
-      }
-      try { await audioEl.play(); } catch {}
-    } catch (err) {
-      console.warn('[preview] custom sink failed, falling back to default:', err?.message);
-      output.connect(ctx.destination);
-    }
-  } else {
-    output.connect(ctx.destination);
-  }
+  // One final destination — ctx.destination. The sink was already set
+  // at the context level above (if a custom output device was picked),
+  // so this one hop goes straight to the OS driver with no WebRTC
+  // pipeline in between.
+  output.connect(ctx.destination);
 
   let closed = false;
   const stop = async () => {
     if (closed) return;
     closed = true;
-    try { if (audioEl) { audioEl.pause(); audioEl.srcObject = null; } } catch {}
     try { stream.getTracks().forEach(t => t.stop()); } catch {}
     try { srsChain?.dispose?.(); } catch {}
     try { if (preEmphasis) preEmphasis.disconnect(); } catch {}
     try { mixer.disconnect(); } catch {}
     try { source.disconnect(); } catch {}
-    try { if (dest) dest.disconnect(); } catch {}
     try { await ctx.close(); } catch {}
   };
 
